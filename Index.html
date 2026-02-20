@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Monthly Family Expenditure Calculator</title>
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1220; --muted:#94a3b8; --accent:#60a5fa;
+      --glass: rgba(255,255,255,0.03);
+      --success: #10b981;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial;
+      background: linear-gradient(180deg,#071029 0%, #071827 100%); color:#e6eef8; -webkit-font-smoothing:antialiased;
+      padding:24px; min-height:100vh; display:flex; align-items:flex-start; justify-content:center;
+    }
+    .container{width:100%; max-width:1100px}
+
+    header{display:flex; align-items:center; gap:16px; margin-bottom:18px}
+    header h1{margin:0; font-size:20px}
+    header p{margin:0; color:var(--muted); font-size:13px}
+
+    .grid{display:grid; grid-template-columns: 420px 1fr; gap:20px}
+
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); padding:18px; border-radius:12px; box-shadow: 0 6px 20px rgba(2,6,23,0.6)}
+
+    label{display:block; font-size:13px; color:var(--muted); margin-bottom:6px}
+    input[type="number"], input[type="text"]{width:100%; padding:10px 12px; border-radius:8px; border:1px solid rgba(255,255,255,0.04); background:var(--glass); color:inherit}
+
+    .row{display:flex; gap:12px; align-items:center}
+    .btn{display:inline-flex; gap:8px; align-items:center; padding:10px 12px; border-radius:10px; cursor:pointer; border:0; background:linear-gradient(90deg,var(--accent),#3b82f6); color:#06202d; font-weight:600}
+    .btn.secondary{background:transparent; border:1px solid rgba(255,255,255,0.04); color:var(--muted); font-weight:600}
+    .muted{color:var(--muted)}
+
+    .categories{margin-top:12px}
+    .cat{display:flex; gap:8px; align-items:center; margin-bottom:8px}
+    .cat input[type="number"]{width:140px}
+    .cat .label{flex:1; font-size:14px}
+
+    .summary{display:flex; gap:12px; margin-top:12px}
+    .summary .tile{flex:1; padding:12px; border-radius:10px; background:rgba(255,255,255,0.02); text-align:center}
+    .tile .num{font-size:18px; font-weight:700}
+    .tile .sub{font-size:12px; color:var(--muted)}
+
+    .chart-wrap{display:flex; gap:12px; align-items:center}
+    canvas{background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.00)); border-radius:8px}
+
+    footer{margin-top:14px; display:flex; gap:8px; align-items:center; justify-content:flex-end}
+
+    @media (max-width:900px){
+      .grid{grid-template-columns:1fr;}
+      header{flex-direction:column; align-items:flex-start}
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Monthly Family Expenditure Calculator</h1>
+        <p>Plan your family's monthly budget from salary, allocate categories, and see a visual breakdown.</p>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card" id="left">
+        <label for="salary">Monthly Net Salary (INR)</label>
+        <input id="salary" type="number" min="0" value="50000" />
+
+        <div style="display:flex; gap:8px; margin-top:10px; align-items:center">
+          <button id="autoAlloc" class="btn">Auto-Allocate by %</button>
+          <button id="saveBtn" class="btn secondary">Save Budget</button>
+          <button id="loadBtn" class="btn secondary">Load Saved</button>
+        </div>
+
+        <div style="display:flex; gap:8px; margin-top:12px; align-items:center">
+          <label style="margin:0; font-size:13px; color:var(--muted)">Mode:</label>
+          <select id="mode">
+            <option value="percent">Percent-based (recommended)</option>
+            <option value="absolute">Enter amounts manually</option>
+          </select>
+        </div>
+
+        <div class="categories" id="categories">
+          <!-- categories injected by JS -->
+        </div>
+
+        <div class="summary" id="summary">
+          <div class="tile">
+            <div class="num" id="totalAllocated">₹0</div>
+            <div class="sub">Allocated</div>
+          </div>
+          <div class="tile">
+            <div class="num" id="remaining">₹0</div>
+            <div class="sub">Remaining</div>
+          </div>
+          <div class="tile">
+            <div class="num" id="savings">₹0</div>
+            <div class="sub">Planned Savings</div>
+          </div>
+        </div>
+
+        <footer>
+          <button id="exportCSV" class="btn secondary">Export CSV</button>
+          <button id="resetBtn" class="btn secondary">Reset</button>
+        </footer>
+      </div>
+
+      <div class="card" id="right">
+        <h3 style="margin-top:0">Breakdown & Visualization</h3>
+        <div class="chart-wrap">
+          <canvas id="pie" width="380" height="380"></canvas>
+          <div style="flex:1">
+            <h4 style="margin:0">Category Details</h4>
+            <div id="legend" style="margin-top:8px"></div>
+          </div>
+        </div>
+
+        <hr style="border:none;border-top:1px solid rgba(255,255,255,0.04); margin:12px 0" />
+        <div id="tips">
+          <h4 style="margin:0 0 8px 0">Smart Tips</h4>
+          <ul style="margin:0; padding-left:18px; color:var(--muted)">
+            <li>Keep emergency fund: minimum 3 months of fixed expenses.</li>
+            <li>Adjust categories to match your family's priorities (education, healthcare).</li>
+            <li>Use the percent mode to quickly plan proportional allocations.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Categories with suggested default percentages
+    const defaultCategories = [
+      {id:'rent', name:'Rent / Mortgage', percent:30},
+      {id:'food', name:'Food & Groceries', percent:18},
+      {id:'utilities', name:'Utilities (water, electric, net)', percent:6},
+      {id:'transport', name:'Transport', percent:6},
+      {id:'education', name:'Education / Childcare', percent:7},
+      {id:'health', name:'Healthcare / Insurance', percent:6},
+      {id:'savings', name:'Savings & Investments', percent:15},
+      {id:'entertain', name:'Leisure / Entertainment', percent:5},
+      {id:'others', name:'Others / Misc', percent:7}
+    ];
+
+    const state = {categories:[], salary:0, mode:'percent'};
+
+    function $(sel){return document.querySelector(sel)}
+    function createCategoriesUI(){
+      const wrap = $('#categories'); wrap.innerHTML='';
+      state.categories.forEach(cat=>{
+        const row = document.createElement('div'); row.className='cat';
+        const label = document.createElement('div'); label.className='label'; label.innerHTML=`<strong style="font-weight:600">${cat.name}</strong><div class="muted" style="font-size:12px">ID: ${cat.id}</div>`;
+        const inputPercent = document.createElement('input'); inputPercent.type='number'; inputPercent.min='0'; inputPercent.max='100'; inputPercent.value=cat.percent; inputPercent.title='Percent'; inputPercent.style.width='90px';
+        const inputAmount = document.createElement('input'); inputAmount.type='number'; inputAmount.min='0'; inputAmount.value=cat.amount||0; inputAmount.title='Amount'; inputAmount.style.width='120px';
+        const remove = document.createElement('button'); remove.className='btn secondary'; remove.textContent='Remove'; remove.onclick = ()=>{ state.categories = state.categories.filter(c=>c.id!==cat.id); createCategoriesUI(); recalc(); };
+
+        inputPercent.addEventListener('input', ()=>{ cat.percent = Number(inputPercent.value)||0; if(state.mode==='percent') recalc(); });
+        inputAmount.addEventListener('input', ()=>{ cat.amount = Number(inputAmount.value)||0; if(state.mode==='absolute') recalc(); });
+
+        row.appendChild(label);
+        row.appendChild(inputPercent);
+        row.appendChild(inputAmount);
+        row.appendChild(remove);
+        wrap.appendChild(row);
+      });
+
+      // add new category button
+      const add = document.createElement('div'); add.style.marginTop='10px';
+      add.innerHTML = `
+        <div style="display:flex; gap:8px; align-items:center">
+          <input id="newName" type="text" placeholder="New category name" />
+          <input id="newPercent" type="number" placeholder="%" style="width:84px" />
+          <button id="addCat" class="btn secondary">Add Category</button>
+        </div>
+      `;
+      wrap.appendChild(add);
+      $('#addCat').onclick = ()=>{
+        const name = $('#newName').value.trim()||('cat'+(state.categories.length+1));
+        const percent = Number($('#newPercent').value)||0;
+        const id = name.toLowerCase().replace(/[^a-z0-9]+/g,'_') + '_' + Date.now().toString(36).slice(-4);
+        state.categories.push({id, name, percent}); createCategoriesUI(); recalc(); $('#newName').value=''; $('#newPercent').value='';
+      };
+    }
+
+    function recalc(){
+      const salary = Number($('#salary').value)||0; state.salary = salary;
+      let totalAllocated = 0; let savings = 0;
+      if(state.mode === 'percent'){
+        state.categories.forEach(cat=>{ cat.amount = Math.round((cat.percent/100)*salary); totalAllocated += cat.amount; });
+      } else {
+        state.categories.forEach(cat=>{ cat.amount = Number(cat.amount)||0; totalAllocated += cat.amount; });
+      }
+      const remaining = salary - totalAllocated;
+      // find savings category for display if exists
+      const saveCat = state.categories.find(c=>c.id==='savings' || c.name.toLowerCase().includes('saving'));
+      if(saveCat) savings = saveCat.amount || 0;
+      $('#totalAllocated').textContent = '₹' + totalAllocated.toLocaleString();
+      $('#remaining').textContent = '₹' + remaining.toLocaleString();
+      $('#savings').textContent = '₹' + (savings).toLocaleString();
+      renderLegend(); drawPie();
+    }
+
+    function renderLegend(){
+      const leg = $('#legend'); leg.innerHTML='';
+      state.categories.forEach(cat=>{
+        const row = document.createElement('div'); row.style.display='flex'; row.style.alignItems='center'; row.style.gap='8px'; row.style.marginBottom='6px';
+        const sw = document.createElement('div'); sw.style.width='14px'; sw.style.height='14px'; sw.style.borderRadius='4px'; sw.style.background = colorFor(cat.id);
+        const label = document.createElement('div'); label.innerHTML = `<strong>${cat.name}</strong> <div class="muted" style="font-size:12px">₹${(cat.amount||0).toLocaleString()} (${(state.mode==='percent'? (cat.percent||0)+'%': '')})</div>`;
+        row.appendChild(sw); row.appendChild(label);
+        leg.appendChild(row);
+      });
+    }
+
+    function colorFor(key){
+      // deterministic color generator from key
+      let hash = 0; for(let i=0;i<key.length;i++) hash = (hash<<5) - hash + key.charCodeAt(i);
+      const h = Math.abs(hash) % 360; return `hsl(${h} 70% 55%)`;
+    }
+
+    // Simple pie chart
+    function drawPie(){
+      const canvas = document.getElementById('pie'); const ctx = canvas.getContext('2d');
+      const w = canvas.width; const h = canvas.height; const cx = w/2; const cy = h/2; const r = Math.min(w,h)/2 - 10;
+      ctx.clearRect(0,0,w,h);
+      const total = state.categories.reduce((s,c)=>s + (c.amount||0),0);
+      if(total <= 0){
+        ctx.fillStyle = 'rgba(255,255,255,0.03)'; ctx.fillRect(0,0,w,h);
+        ctx.fillStyle='#9fb0c7'; ctx.font='16px Inter, Arial'; ctx.textAlign='center'; ctx.fillText('No allocations yet', cx, cy); return;
+      }
+      let start = -Math.PI/2;
+      state.categories.forEach(cat=>{
+        const val = cat.amount || 0; const slice = val/total * Math.PI*2; const end = start + slice;
+        ctx.beginPath(); ctx.moveTo(cx,cy); ctx.arc(cx,cy, r, start, end); ctx.closePath(); ctx.fillStyle = colorFor(cat.id); ctx.fill(); start = end;
+      });
+      // inner white circle to make donut
+      ctx.beginPath(); ctx.fillStyle = 'rgba(2,6,23,0.9)'; ctx.arc(cx,cy, r*0.55, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle='#cfe7ff'; ctx.font='18px Inter, Arial'; ctx.textAlign='center'; ctx.fillText('Total', cx, cy-6); ctx.fillStyle='#9fb0c7'; ctx.font='20px Inter, Arial'; ctx.fillText('₹' + total.toLocaleString(), cx, cy+20);
+    }
+
+    // Save / Load
+    function saveBudget(){
+      const payload = {salary: state.salary, mode: state.mode, categories: state.categories};
+      localStorage.setItem('familyExpenditure', JSON.stringify(payload)); alert('Saved to browser local storage.');
+    }
+    function loadBudget(){
+      const raw = localStorage.getItem('familyExpenditure'); if(!raw){ alert('No saved budget found.'); return; }
+      try{
+        const p = JSON.parse(raw); state.salary = p.salary||state.salary; state.mode = p.mode||state.mode; state.categories = p.categories||state.categories;
+        $('#salary').value = state.salary; $('#mode').value = state.mode; createCategoriesUI(); recalc();
+      }catch(e){ alert('Failed to load saved budget'); }
+    }
+
+    function exportCSV(){
+      const rows = [['Category','Amount','Percent']];
+      state.categories.forEach(c=> rows.push([c.name, c.amount||0, c.percent||'']));
+      const csv = rows.map(r=> r.map(v=> '"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');
+      const blob = new Blob([csv], {type:'text/csv'}); const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'family_expenditure.csv'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    }
+
+    function resetAll(){ if(!confirm('Reset all to defaults?')) return; state.categories = JSON.parse(JSON.stringify(defaultCategories)); $('#salary').value = 50000; state.mode='percent'; $('#mode').value='percent'; createCategoriesUI(); recalc(); }
+
+    // initialising
+    function init(){ state.categories = JSON.parse(JSON.stringify(defaultCategories)); $('#salary').addEventListener('input', recalc);
+      $('#mode').addEventListener('change', ()=>{ state.mode = $('#mode').value; recalc(); });
+      $('#autoAlloc').addEventListener('click', ()=>{ state.mode='percent'; $('#mode').value='percent'; recalc(); alert('Auto-allocates based on the shown percentages.'); });
+      $('#saveBtn').addEventListener('click', saveBudget); $('#loadBtn').addEventListener('click', loadBudget); $('#exportCSV').addEventListener('click', exportCSV); $('#resetBtn').addEventListener('click', resetAll);
+      createCategoriesUI(); recalc();
+      // redraw on window resize for canvas crispness
+      window.addEventListener('resize', ()=>{ const c=document.getElementById('pie'); c.width = Math.min(380, Math.floor((document.getElementById('right').clientWidth - 20))); c.height = c.width; drawPie(); });
+    }
+
+    init();
+  </script>
+</body>
+</html>
